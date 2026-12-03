@@ -19,6 +19,8 @@
     border-radius: 999px; border: 1px solid var(--ink); background: var(--ink);
     color: var(--bg); cursor: pointer; }
   .create button.ghost { background: none; color: var(--ink); border-color: var(--line); }
+  .create button.danger { color: #b3261e; border-color: #b3261e; }
+  .create button.danger:hover { background: #b3261e; color: var(--bg); }
   .create button:disabled { opacity: .4; cursor: default; }
   #log { white-space: pre-wrap; font-size: 13px; border: 1px solid var(--line);
     border-radius: 8px; padding: 10px 12px; margin-top: 24px; min-height: 60px; }
@@ -111,9 +113,10 @@
 
 Second paragraph…"></textarea>
 
-    <div style="display:flex; gap:12px; margin-top:16px;">
+    <div style="display:flex; gap:12px; margin-top:16px; flex-wrap:wrap;">
       <button id="save-post" type="button">Publish post</button>
       <button id="clear-form" class="ghost" type="button">Clear</button>
+      <button id="delete-post" class="ghost danger" type="button" hidden>Delete post</button>
     </div>
     </div>
 
@@ -133,6 +136,6 @@ Second paragraph…"></textarea>
   <pre id="log" aria-live="polite"></pre>
   <div id="status" role="status" aria-live="polite" hidden></div>
 </main>
-<script src="create-post.js?v=15" defer></script>
+<script src="create-post.js?v=16" defer></script>
 </body>
 </html>

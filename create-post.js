@@ -348,6 +348,8 @@ function setType(kind, editing) {
   $("c-meta").placeholder = kind === "project" ? "Product design — 2027" : "Oct 2026";
   $("save-post").textContent = editing ? "Save changes"
     : (kind === "project" ? "Publish project" : "Publish post");
+  $("delete-post").hidden = !editing;
+  $("delete-post").textContent = kind === "project" ? "Delete project" : "Delete post";
   $("type-writing").disabled = !!editing;
   $("type-project").disabled = !!editing;
 }
@@ -404,6 +406,78 @@ $("type-project").onclick = function () { if (editSlug) return; setType("project
 $("clear-form").onclick = function () {
   exitEditMode(false);
   if ($("c-img").options.length) $("c-img").selectedIndex = 0;
+};
+
+// ---- delete ----
+// After removing a project, the data-content indices in the carousel and grid
+// must count up again from 0 so the JSON and the markup stay aligned.
+function renumberItems(html) {
+  var i = -1;
+  return html.replace(/data-content="projects\.items\.\d+\.(name|meta)"/g,
+    function (m, field) {
+      if (field === "name") i++;
+      if (i < 0) i = 0;
+      return 'data-content="projects.items.' + i + '.' + field + '"';
+    });
+}
+
+$("delete-post").onclick = async function () {
+  if (!needToken() || !editSlug) return;
+  var btn = this;
+  if (btn.disabled) return;
+  var slug = editSlug;
+  var title = editTitle || $("c-title").value.trim() || slug;
+  var wasProject = editProjectIndex >= 0;
+  if (!confirm('Delete "' + title + '"? This removes posts/' + slug +
+    '.html and its listing on the site. It cannot be undone.')) return;
+
+  busy(btn, true, "Deleting…");
+  status("");
+  try {
+    var cj = await getFile("content.json");
+    var j = JSON.parse(cj.text);
+    var ix = await getFile("index.html");
+    var px = wasProject ? await getFile("projects.html") : null;
+    var postFile = null;
+    try { postFile = await getFile("posts/" + slug + ".html"); }
+    catch (e) { if (e.status !== 404) throw e; }
+
+    delete j.posts[slug];
+    delete j.tabs[slug];
+    if (wasProject) {
+      j.projects.items = j.projects.items.filter(function (it) { return it.name !== title; });
+    }
+
+    var figRe = new RegExp('<figure>\\s*<a href="posts/' + slug + '\\.html">[\\s\\S]*?</figure>');
+    var rowRe = new RegExp('\\s*<a class="row" href="posts/' + slug + '\\.html">[\\s\\S]*?</a>');
+    var ixText = wasProject ? renumberItems(ix.text.replace(figRe, ""))
+                            : ix.text.replace(rowRe, "");
+
+    await putFile("content.json", JSON.stringify(j, null, 2) + "\n", cj.sha,
+      "Delete " + slug + " via admin");
+    await putFile("index.html", ixText, ix.sha,
+      "Remove " + slug + " from index via admin");
+    if (wasProject) {
+      await putFile("projects.html", renumberItems(px.text.replace(figRe, "")), px.sha,
+        "Remove " + slug + " from grid via admin");
+    }
+    if (postFile) {
+      await api("DELETE", "posts/" + slug + ".html",
+        { message: "Delete post page " + slug + " via admin", sha: postFile.sha, branch: BRANCH });
+      log("removed posts/" + slug + ".html");
+    }
+
+    status("\"" + title + "\" deleted.", "ok");
+    log("deleted: " + (wasProject ? "project" : "post") + " " + slug);
+    exitEditMode(false);
+    if ($("c-img").options.length) $("c-img").selectedIndex = 0;
+    loadPostOptions().catch(function () {});
+  } catch (e) {
+    status(e.message, "err");
+    log("ERROR: " + e.message);
+  } finally {
+    busy(btn, false);
+  }
 };
 
 // ---- publish ----
