@@ -34,6 +34,7 @@
     border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
     color: var(--ink); cursor: pointer; }
   .type-tabs button.active { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+  .type-tabs button:disabled { opacity: .45; cursor: default; }
   .create-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 28px; align-items: start; }
   .create-fields { min-width: 0; }
@@ -70,8 +71,8 @@
   </header>
 
   <section class="page-head">
-    <h1>Create post</h1>
-    <p>Create a new writing post or project. The preview updates as you type so you can see exactly how it will look on the published site.</p>
+    <h1>Create or edit a post</h1>
+    <p>Write a new post or project, or open an existing one to edit it. The preview updates as you type so you can see exactly how it will look on the published site.</p>
   </section>
 
   <section id="auth">
@@ -89,6 +90,9 @@
   <section id="form" hidden>
    <div class="create-grid">
     <div class="create-fields">
+    <label for="c-post">Edit an existing post</label>
+    <select id="c-post"><option value="">— New post —</option></select>
+
     <div class="type-tabs">
       <button id="type-writing" class="active" type="button">Writing post</button>
       <button id="type-project" type="button">Project</button>
