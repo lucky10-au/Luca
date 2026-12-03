@@ -304,29 +304,99 @@ $("c-upload").addEventListener("change", function () {
   updatePreview();
 });
 
+// ---- edit existing ----
+var editSlug = null, editTitle = "", editProjectIndex = -1, postsCache = null;
+
+async function fetchContentJson() {
+  var r = await fetch(RAW + "content.json?t=" + Date.now());
+  if (!r.ok) throw new Error("could not load content.json (" + r.status + ")");
+  return r.json();
+}
+async function loadPostOptions() {
+  try {
+    postsCache = await fetchContentJson();
+    var sel = $("c-post");
+    sel.textContent = "";
+    var blank = document.createElement("option");
+    blank.value = ""; blank.textContent = "— New post —";
+    sel.appendChild(blank);
+    var slugs = Object.keys(postsCache.posts);
+    slugs.sort(function (a, b) {
+      return String(postsCache.posts[a].title).localeCompare(String(postsCache.posts[b].title));
+    });
+    slugs.forEach(function (s) {
+      var o = document.createElement("option");
+      o.value = s; o.textContent = postsCache.posts[s].title;
+      sel.appendChild(o);
+    });
+  } catch (e) { log("post list: " + e.message); }
+}
+function pickImage(name) {
+  if (imageNames.indexOf(name) === -1) { imageNames.push(name); fillImageSelects(); }
+  $("c-img").value = name;
+}
+function setType(kind, editing) {
+  $("type-writing").className = kind === "writing" ? "active" : "";
+  $("type-project").className = kind === "project" ? "active" : "";
+  $("c-meta").placeholder = kind === "project" ? "Product design — 2027" : "Oct 2026";
+  $("save-post").textContent = editing ? "Save changes"
+    : (kind === "project" ? "Publish project" : "Publish post");
+  $("type-writing").disabled = !!editing;
+  $("type-project").disabled = !!editing;
+}
+async function loadForEdit(slug) {
+  if (!postsCache) postsCache = await fetchContentJson();
+  var p = postsCache.posts[slug];
+  if (!p) throw new Error("no post called " + slug);
+  $("c-title").value = p.title || "";
+  $("c-meta").value = p.meta || "";
+  var bodies = [];
+  for (var i = 1; p["body" + i] !== undefined; i++) bodies.push(p["body" + i]);
+  $("c-body").value = bodies.join("\n\n");
+  $("c-upload").value = "";
+  clearUploadUrl();
+  var pi = -1, items = (postsCache.projects && postsCache.projects.items) || [];
+  items.forEach(function (it, k) { if (it.name === p.title) pi = k; });
+  editSlug = slug; editTitle = p.title; editProjectIndex = pi;
+  setType(pi >= 0 ? "project" : "writing", true);
+  try {
+    var r = await fetch(RAW + "posts/" + slug + ".html?t=" + Date.now());
+    if (r.ok) {
+      var m = (await r.text()).match(/<img class="hero-img" src="\.\.\/img\/([^"]+)"/);
+      if (m) pickImage(m[1]);
+    }
+  } catch (e) { log("hero image: " + e.message); }
+  updatePreview();
+}
+function exitEditMode(keepFields) {
+  editSlug = null; editTitle = ""; editProjectIndex = -1;
+  $("c-post").value = "";
+  setType("writing", false);
+  if (!keepFields) {
+    ["c-title", "c-meta", "c-body"].forEach(function (id) { $(id).value = ""; });
+    $("c-upload").value = "";
+    clearUploadUrl();
+  }
+  updatePreview();
+}
+$("c-post").addEventListener("change", function () {
+  var slug = this.value;
+  if (!slug) {
+    exitEditMode(false);
+    if ($("c-img").options.length) $("c-img").selectedIndex = 0;
+    return;
+  }
+  loadForEdit(slug).catch(function (e) { status(e.message, "err"); log("ERROR: " + e.message); });
+});
+
 // ---- type toggle ----
-$("type-writing").onclick = function () {
-  $("type-writing").className = "active";
-  $("type-project").className = "";
-  $("c-meta").placeholder = "Oct 2026";
-  $("save-post").textContent = "Publish post";
-  updatePreview();
-};
-$("type-project").onclick = function () {
-  $("type-project").className = "active";
-  $("type-writing").className = "";
-  $("c-meta").placeholder = "Product design — 2027";
-  $("save-post").textContent = "Publish project";
-  updatePreview();
-};
+$("type-writing").onclick = function () { if (editSlug) return; setType("writing", false); updatePreview(); };
+$("type-project").onclick = function () { if (editSlug) return; setType("project", false); updatePreview(); };
 
 // ---- clear ----
 $("clear-form").onclick = function () {
-  ["c-title", "c-meta", "c-body"].forEach(function (id) { $(id).value = ""; });
-  $("c-upload").value = "";
-  clearUploadUrl();
+  exitEditMode(false);
   if ($("c-img").options.length) $("c-img").selectedIndex = 0;
-  updatePreview();
 };
 
 // ---- publish ----
@@ -342,10 +412,11 @@ $("save-post").onclick = async function () {
   busy(btn, true, "Publishing…");
   status("");
   try {
+    var isEditing = !!editSlug;
     var isProject = $("type-project").className === "active";
     var title = $("c-title").value.trim(), meta = $("c-meta").value.trim();
     if (!title || !meta) throw new Error("title and meta are required");
-    var slug = slugify(title);
+    var slug = isEditing ? editSlug : slugify(title);
     var paras = $("c-body").value.split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (!paras.length) throw new Error("at least one paragraph is required");
     var up = await readUpload($("c-upload"));
@@ -353,68 +424,80 @@ $("save-post").onclick = async function () {
     if (!img) throw new Error("choose an image");
 
     // Preflight: read every file this publish touches before the first commit,
-    // so a taken slug or a missing marker fails cleanly instead of leaving a
-    // half-published post in the repo.
+    // so a taken slug, a missing post or a missing marker fails cleanly instead
+    // of leaving a half-published post in the repo.
     var cj = await getFile("content.json");
     var j = JSON.parse(cj.text);
-    if (j.posts[slug]) throw new Error("content.json already has posts." + slug);
-    try {
-      await api("GET", "posts/" + slug + ".html?ref=" + BRANCH);
-      throw new Error("posts/" + slug + ".html already exists");
-    } catch (e) { if (e.status !== 404) throw e; }
+    var postSha = null;
+    if (isEditing) {
+      if (!j.posts[slug]) throw new Error("content.json no longer has posts." + slug);
+      postSha = (await getFile("posts/" + slug + ".html")).sha;
+    } else {
+      if (j.posts[slug]) throw new Error("content.json already has posts." + slug);
+      try {
+        await api("GET", "posts/" + slug + ".html?ref=" + BRANCH);
+        throw new Error("posts/" + slug + ".html already exists");
+      } catch (e) { if (e.status !== 404) throw e; }
+    }
     var ix = await getFile("index.html");
-    if (ix.text.indexOf(isProject ? CAROUSEL_END : WRITING_END) === -1)
+    if (!isEditing && ix.text.indexOf(isProject ? CAROUSEL_END : WRITING_END) === -1)
       throw new Error("an ADMIN marker is missing from index.html");
+    var px = null;
     if (isProject) {
-      var px = await getFile("projects.html");
-      if (px.text.indexOf(GRID_END) === -1)
+      px = await getFile("projects.html");
+      if (!isEditing && px.text.indexOf(GRID_END) === -1)
         throw new Error("ADMIN:GRID-END marker is missing from projects.html");
     }
 
-    if (!confirm("Publish \"" + title + "\"? This writes several commits to the repo.")) return;
+    if (!confirm((isEditing ? "Save changes to \"" : "Publish \"") + title +
+      "\"? This writes several commits to the repo.")) return;
 
     // Build all content.json changes in memory first.
     var entry = { title: title, meta: meta };
     paras.forEach(function (p, i) { entry["body" + (i + 1)] = p; });
     j.posts[slug] = entry;
     j.tabs[slug] = title + " — Luca";
-    if (isProject) j.projects.items.push({ name: title, meta: meta });
+    if (isProject && !isEditing) j.projects.items.push({ name: title, meta: meta });
+    if (isProject && isEditing && editProjectIndex >= 0)
+      j.projects.items[editProjectIndex] = { name: title, meta: meta };
 
     var o = { slug: slug, img: img, title: title, meta: meta, paras: paras };
+    var verb = isEditing ? "Update" : "Add";
 
     // Upload image first.
     if (up) await putFile("img/" + img, up.b64, null, "Add image " + img + " via admin");
 
-    // Create the post page.
-    await putFile("posts/" + slug + ".html", postPage(o), null,
-      "Add " + (isProject ? "project" : "post") + " " + slug + " via admin");
+    // Write the post page (existing sha when editing, so the commit replaces it).
+    await putFile("posts/" + slug + ".html", postPage(o), postSha,
+      verb + " " + (isProject ? "project" : "post") + " " + slug + " via admin");
 
-    // Write content.json (includes posts[slug], tabs[slug], and projects.items for projects).
-    await putFile("content.json", JSON.stringify(j, null, 2) + "\n",
-      cj.sha, "Add " + (isProject ? "project" : "post") + " " + slug + " via admin");
+    await putFile("content.json", JSON.stringify(j, null, 2) + "\n", cj.sha,
+      verb + " " + (isProject ? "project" : "post") + " " + slug + " via admin");
 
-    // Update index.html and, for projects, projects.html.
+    // Keep the listing pages in step with the new title/meta/image.
     if (isProject) {
-      var idx = j.projects.items.length - 1;
-      await putFile("index.html",
-        ix.text.replace(CAROUSEL_END, carouselFigure(o, idx) + "\n" + CAROUSEL_END),
-        ix.sha, "Add project " + slug + " to carousel via admin");
-      await putFile("projects.html",
-        px.text.replace(GRID_END, gridTile(o, idx) + "\n" + GRID_END),
-        px.sha, "Add project " + slug + " to grid via admin");
+      var idx = isEditing ? editProjectIndex : j.projects.items.length - 1;
+      if (idx < 0) idx = 0;
+      var figRe = new RegExp('<figure>\\s*<a href="posts/' + slug + '\\.html">[\\s\\S]*?</figure>');
+      var ixText = isEditing ? ix.text.replace(figRe, carouselFigure(o, idx))
+                             : ix.text.replace(CAROUSEL_END, carouselFigure(o, idx) + "\n" + CAROUSEL_END);
+      await putFile("index.html", ixText, ix.sha, verb + " project " + slug + " in carousel via admin");
+      var pxText = isEditing ? px.text.replace(figRe, gridTile(o, idx))
+                             : px.text.replace(GRID_END, gridTile(o, idx) + "\n" + GRID_END);
+      await putFile("projects.html", pxText, px.sha, verb + " project " + slug + " in grid via admin");
     } else {
-      await putFile("index.html",
-        ix.text.replace(WRITING_END, writingRow(o) + "\n" + WRITING_END),
-        ix.sha, "Add post " + slug + " to writing via admin");
+      var rowRe = new RegExp('<a class="row" href="posts/' + slug + '\\.html">[\\s\\S]*?</a>');
+      var ixT = isEditing ? ix.text.replace(rowRe, writingRow(o))
+                          : ix.text.replace(WRITING_END, writingRow(o) + "\n" + WRITING_END);
+      await putFile("index.html", ixT, ix.sha, verb + " post " + slug + " in writing via admin");
     }
 
-    ["c-title", "c-meta", "c-body", "c-upload"].forEach(function (id) { $(id).value = ""; });
-    clearUploadUrl();
+    status("\"" + title + "\" saved — live in about a minute.", "ok");
+    log((isProject ? "project" : "post") + " saved: posts/" + slug + ".html");
+    exitEditMode(false);
     if ($("c-img").options.length) $("c-img").selectedIndex = 0;
-    updatePreview();
     loadImages().catch(function () {});
-    status("\"" + title + "\" published — live in about a minute.", "ok");
-    log((isProject ? "project" : "post") + " published: posts/" + slug + ".html");
+    loadPostOptions().catch(function () {});
   } catch (e) {
     status(e.message, "err");
     log("ERROR: " + e.message);
@@ -427,5 +510,6 @@ setLocked(true);
 $("token-status").textContent = "checking token…";
 verify();
 loadImages().catch(function (e) { log("ERROR: " + e.message); });
+loadPostOptions().catch(function () {});
 updatePreview();
 })();
