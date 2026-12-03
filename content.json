@@ -77,6 +77,12 @@
       "body2": "Second paragraph: process, decisions, outcome. One or two images max — add more with additional <code>&lt;img&gt;</code> tags reusing the hero style.",
       "meta": "Brand & web — 2025",
       "title": "Project Two"
+    },
+    "testtt": {
+      "title": "testtt",
+      "meta": "tttttt",
+      "body1": "The current clipboard text is Image (1144x2206)",
+      "body2": "Test"
     }
   },
   "projects": {
@@ -110,6 +116,10 @@
       {
         "meta": "Illustration — 2023",
         "name": "Project Seven"
+      },
+      {
+        "name": "testtt",
+        "meta": "tttttt"
       }
     ],
     "title": "My work"
@@ -138,6 +148,7 @@
     "project-four": "Project Four — Luca",
     "project-five": "Project Five — Luca",
     "project-six": "Project Six — Luca",
-    "project-seven": "Project Seven — Luca"
+    "project-seven": "Project Seven — Luca",
+    "testtt": "testtt — Luca"
   }
 }
