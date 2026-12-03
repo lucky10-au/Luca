@@ -83,6 +83,11 @@
       "meta": "tttttt",
       "body1": "The current clipboard text is Image (1144x2206)",
       "body2": "Test"
+    },
+    "image-test": {
+      "title": "image test",
+      "meta": "nooooo",
+      "body1": "hi"
     }
   },
   "projects": {
@@ -149,6 +154,7 @@
     "project-five": "Project Five — Luca",
     "project-six": "Project Six — Luca",
     "project-seven": "Project Seven — Luca",
-    "testtt": "testtt — Luca"
+    "testtt": "testtt — Luca",
+    "image-test": "image test — Luca"
   }
 }
