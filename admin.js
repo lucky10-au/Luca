@@ -1,6 +1,6 @@
-/* Site admin: edits content.json, publishes projects straight to
-   GitHub via the Contents API. Token lives in this browser only.
-   Post/project creation now lives on create-post.html. */
+/* Site admin: edits content.json straight to GitHub via the Contents API.
+   Token lives in this browser only. Post/project creation and editing live
+   on create-post.html. */
 (function () {
 "use strict";
 var OWNER = "lucky10-au", REPO = "Luca", BRANCH = "main";
@@ -123,20 +123,6 @@ function pageFor(key) {
   }
   return "index.html";
 }
-async function readUpload(input) {
-  if (!input.files || !input.files[0]) return null;
-  var f = input.files[0];
-  if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(f.name)) throw new Error("image must be png/jpg/gif/webp/svg");
-  if (f.size > 8 * 1024 * 1024) throw new Error("image is larger than 8 MB — resize it first");
-  var name = f.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
-  var dataUrl = await new Promise(function (res, rej) {
-    var r = new FileReader();
-    r.onload = function () { res(r.result); };
-    r.onerror = rej;
-    r.readAsDataURL(f);
-  });
-  return { name: name, b64: dataUrl.split(",", 2)[1] };
-}
 // ---- text tab ----
 var contentCache = null;     // parsed content.json as loaded
 var contentSnapshot = null;  // flat map the form was built from
@@ -238,143 +224,11 @@ $("save-text").onclick = async function () {
   }
 };
 
-// ---- images select ----
-var imageNames = [];
-function fillImageSelects() {
-  ["p-img"].forEach(function (id) {
-    var sel = $(id), keep = sel.value;
-    sel.textContent = "";
-    imageNames.forEach(function (n) {
-      var o = document.createElement("option");
-      o.value = n; o.textContent = n;
-      sel.appendChild(o);
-    });
-    if (imageNames.indexOf(keep) !== -1) sel.value = keep;
-  });
-}
-async function loadImages() {
-  var names = ["about-hero.svg", "post-hero.svg", "project-1.svg",
-    "project-2.svg", "project-3.svg", "project-4.svg", "project-5.svg",
-    "project-6.svg", "project-7.svg"];
-  try {
-    var j = await api("GET", "img?ref=" + BRANCH);
-    var live = j.filter(function (f) { return f.type === "file"; }).map(function (f) { return f.name; });
-    if (live.length) names = live;
-  } catch (e) { log("image list: using built-in set (" + e.message.slice(0, 60) + ")"); }
-  imageNames = names;
-  fillImageSelects();
-}
-// Uploading a second file called photo.png used to PUT an existing path with
-// no sha, which GitHub rejects with 422. Pick a free name instead.
-async function freeImageName(name) {
-  var dot = name.lastIndexOf("."), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
-  var candidate = name, n = 2;
-  for (;;) {
-    try {
-      await api("GET", "img/" + encodeURIComponent(candidate) + "?ref=" + BRANCH);
-      candidate = base + "-" + (n++) + ext; // exists -> try the next suffix
-    } catch (e) {
-      if (e.status === 404) return candidate;
-      throw e;
-    }
-  }
-}
-
-// ---- new project ----
-$("save-project").onclick = async function () {
-  if (!needToken()) return;
-  var btn = this;
-  if (btn.disabled) return;
-  busy(btn, true, "Publishing…");
-  status("");
-  try {
-    var name = $("p-name").value.trim(), meta = $("p-meta").value.trim();
-    if (!name || !meta) throw new Error("name and meta are required");
-    var slug = slugify(name);
-    var paras = [$("p-body1").value.trim(), $("p-body2").value.trim()].filter(Boolean);
-    if (!paras.length) throw new Error("at least one paragraph is required");
-    var up = await readUpload($("p-upload"));
-    var img = up ? await freeImageName(up.name) : $("p-img").value;
-    if (!img) throw new Error("choose an image");
-    // Preflight: read every file this publish writes before the first
-    // commit, so a taken slug or a missing marker fails cleanly instead of
-    // leaving a half-published project in the repo.
-    var cj = await getFile("content.json");
-    var j = JSON.parse(cj.text);
-    if (j.posts[slug]) throw new Error("content.json already has posts." + slug);
-    try {
-      await api("GET", "posts/" + slug + ".html?ref=" + BRANCH);
-      throw new Error("posts/" + slug + ".html already exists");
-    } catch (e) { if (e.status !== 404) throw e; }
-    var ix = await getFile("index.html");
-    if (ix.text.indexOf("      <!-- ADMIN:CAROUSEL-END -->") === -1)
-      throw new Error("ADMIN:CAROUSEL-END marker is missing from index.html");
-    var px = await getFile("projects.html");
-    if (px.text.indexOf("      <!-- ADMIN:GRID-END -->") === -1)
-      throw new Error("ADMIN:GRID-END marker is missing from projects.html");
-    if (!confirm("Publish project \"" + name + "\"? This writes several commits to the repo.")) return;
-    var idx = j.projects.items.length;
-    j.projects.items.push({ name: name, meta: meta });
-    var entry = { title: name, meta: meta };
-    paras.forEach(function (p, i) { entry["body" + (i + 1)] = p; });
-    j.posts[slug] = entry;
-    j.tabs[slug] = name + " — Luca";
-    var o = { slug: slug, img: img, name: name, meta: meta,
-              title: name, paras: paras };
-    if (up) await putFile("img/" + img, up.b64, null, "Add image " + img + " via admin");
-    await putFile("posts/" + slug + ".html",
-      "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
-      "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
-      "<title data-content=\"tabs." + slug + "\">" + esc(name) + " — Luca</title>\n" +
-      "<meta name=\"description\" content=\"" + esc(name) + " by Luca.\">\n" +
-      "<link rel=\"icon\" href=\"data:,\">\n" +
-      "<link rel=\"stylesheet\" href=\"../style.css?v=12\">\n</head>\n<body>\n<main>\n" +
-      "  <header class=\"site-head\">\n    <a class=\"brand\" href=\"../\" data-content=\"site.brand\">Luca</a>\n" +
-      "    <nav>\n      <a href=\"../projects.html\" data-content=\"site.nav.work\">Work</a>\n" +
-      "      <a href=\"../about.html\" data-content=\"site.nav.about\">About</a>\n" +
-      "      <a href=\"../writing.html\" data-content=\"site.nav.writing\">Writing</a>\n    </nav>\n  </header>\n" +
-      "  <article>\n    <img class=\"hero-img\" src=\"../img/" + img + "\" alt=\"\">\n" +
-      "    <h1 data-content=\"posts." + slug + ".title\">" + esc(name) + "</h1>\n" +
-      "    <time data-content=\"posts." + slug + ".meta\">" + esc(meta) + "</time>\n" +
-      paras.map(function (p, i) {
-        return "    <p data-content=\"posts." + slug + ".body" + (i + 1) + "\">" + esc(p) + "</p>";
-      }).join("\n") + "\n" +
-      "  </article>\n</main>\n<script src=\"../content.js?v=13\" defer><\/script>\n</body>\n</html>\n",
-      null, "Add project page " + slug + " via admin");
-    await putFile("content.json", JSON.stringify(j, null, 2) + "\n",
-      cj.sha, "Add project " + slug + " via admin");
-    var carouselFigure = "      <figure>\n" +
-      "        <a href=\"posts/" + slug + ".html\"><img src=\"img/" + img + "\" alt=\"" + esc(name) + "\" loading=\"lazy\"></a>\n" +
-      "        <figcaption><span class=\"name\" data-content=\"projects.items." + idx + ".name\">" + esc(name) +
-      "</span><span class=\"desc\" data-content=\"projects.items." + idx + ".meta\">" + esc(meta) + "</span></figcaption>\n" +
-      "      </figure>";
-    var gridTile = "      <figure><a href=\"posts/" + slug + ".html\"><img src=\"img/" + img + "\" alt=\"" + esc(name) +
-      "\" loading=\"lazy\"></a><figcaption><span class=\"name\" data-content=\"projects.items." + idx + ".name\">" + esc(name) +
-      "</span><span class=\"desc\" data-content=\"projects.items." + idx + ".meta\">" + esc(meta) + "</span></figcaption></figure>";
-    await putFile("index.html",
-      ix.text.replace("      <!-- ADMIN:CAROUSEL-END -->", carouselFigure + "\n" + "      <!-- ADMIN:CAROUSEL-END -->"),
-      ix.sha, "Add project " + slug + " to carousel via admin");
-    await putFile("projects.html",
-      px.text.replace("      <!-- ADMIN:GRID-END -->", gridTile + "\n" + "      <!-- ADMIN:GRID-END -->"),
-      px.sha, "Add project " + slug + " to grid via admin");
-    if (up) { imageNames.push(img); fillImageSelects(); }
-    ["p-name", "p-meta", "p-body1", "p-body2", "p-upload"].forEach(function (id) { $(id).value = ""; });
-    if (!hasUnsavedText()) loadText().catch(function () {});
-    status("Project \"" + name + "\" published — live in about a minute.", "ok");
-    log("project published: posts/" + slug + ".html");
-  } catch (e) {
-    status(e.message, "err");
-    log("ERROR: " + e.message);
-  } finally {
-    busy(btn, false);
-  }
-};
-
 // ---- auth: panel stays hidden until a token verifies against GitHub ----
 var lockTimer = null;
 function setLocked(locked, msg) {
-  ["text", "project"].forEach(function (id) { $(id).hidden = locked; });
-  ["save-text", "save-project"].forEach(function (id) { $(id).disabled = locked; });
+  ["text"].forEach(function (id) { $(id).hidden = locked; });
+  ["save-text"].forEach(function (id) { $(id).disabled = locked; });
   if (msg) log(msg);
 }
 function disarmLock() { if (lockTimer) { clearTimeout(lockTimer); lockTimer = null; } }
@@ -448,7 +302,6 @@ function needToken() {
 setLocked(true);
 $("token-status").textContent = "checking token…";
 verify();
-loadImages().catch(function (e) { log("ERROR: " + e.message); });
 loadText().catch(function (e) {
   $("fields").innerHTML = "<p>Could not load content.json: " + esc(e.message) + "</p>";
 });
