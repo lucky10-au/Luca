@@ -36,12 +36,6 @@
       "meta": "Sep 28, 2026",
       "title": "Hello, world"
     },
-    "project-five": {
-      "body1": "What was the problem, who was it for, and what did you do. Replace this with the real story of Project Five.",
-      "body2": "Second paragraph: process, decisions, outcome. One or two images max — add more with additional <code>&lt;img&gt;</code> tags reusing the hero style.",
-      "meta": "Mobile app — 2024",
-      "title": "Project Five"
-    },
     "project-four": {
       "body1": "What was the problem, who was it for, and what did you do. Replace this with the real story of Project Four.",
       "body2": "Second paragraph: process, decisions, outcome. One or two images max — add more with additional <code>&lt;img&gt;</code> tags reusing the hero style.",
@@ -106,10 +100,6 @@
         "name": "Project Four"
       },
       {
-        "meta": "Mobile app — 2024",
-        "name": "Project Five"
-      },
-      {
         "meta": "Dashboard — 2023",
         "name": "Project Six"
       },
@@ -146,7 +136,6 @@
     "project-two": "Project Two — Luca",
     "project-three": "Project Three — Luca",
     "project-four": "Project Four — Luca",
-    "project-five": "Project Five — Luca",
     "project-six": "Project Six — Luca",
     "project-seven": "Project Seven — Luca",
     "testtt": "testtt — Luca"
