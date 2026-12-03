@@ -55,6 +55,7 @@ function slugify(s) {
 function token() { return localStorage.getItem("blog-admin-token") || ""; }
 async function api(method, path, body) {
   var opt = { method: method,
+    cache: "no-store",
     headers: { "Accept": "application/vnd.github+json",
                "Authorization": "Bearer " + token() } };
   if (body !== undefined) {
@@ -80,6 +81,22 @@ async function putFile(path, text, sha, message) {
   var res = await api("PUT", path, body);
   log("saved " + path + (res && res.commit ? " · " + res.commit.sha.slice(0, 7) : ""));
   return res;
+}
+// Read a file, transform it, write it back. If GitHub says the sha is stale
+// (409), re-read and try again with the fresh content and sha.
+async function updateFile(path, transform, message) {
+  var lastErr;
+  for (var attempt = 0; attempt < 4; attempt++) {
+    var f = await getFile(path);
+    try {
+      return await putFile(path, transform(f.text), f.sha, message);
+    } catch (e) {
+      lastErr = e;
+      if (e.status !== 409) throw e;
+      log("retrying " + path + " after a stale sha");
+    }
+  }
+  throw lastErr;
 }
 // Binary files (images) are already base64 — send them as-is, never re-encode.
 async function putBinary(path, b64, message) {
@@ -450,16 +467,16 @@ $("delete-post").onclick = async function () {
 
     var figRe = new RegExp('<figure>\\s*<a href="posts/' + slug + '\\.html">[\\s\\S]*?</figure>');
     var rowRe = new RegExp('\\s*<a class="row" href="posts/' + slug + '\\.html">[\\s\\S]*?</a>');
-    var ixText = wasProject ? renumberItems(ix.text.replace(figRe, ""))
-                            : ix.text.replace(rowRe, "");
 
     await putFile("content.json", JSON.stringify(j, null, 2) + "\n", cj.sha,
       "Delete " + slug + " via admin");
-    await putFile("index.html", ixText, ix.sha,
-      "Remove " + slug + " from index via admin");
+    await updateFile("index.html", function (t) {
+      return wasProject ? renumberItems(t.replace(figRe, "")) : t.replace(rowRe, "");
+    }, "Remove " + slug + " from index via admin");
     if (wasProject) {
-      await putFile("projects.html", renumberItems(px.text.replace(figRe, "")), px.sha,
-        "Remove " + slug + " from grid via admin");
+      await updateFile("projects.html", function (t) {
+        return renumberItems(t.replace(figRe, ""));
+      }, "Remove " + slug + " from grid via admin");
     }
     if (postFile) {
       await api("DELETE", "posts/" + slug + ".html",
@@ -560,17 +577,20 @@ $("save-post").onclick = async function () {
       var idx = isEditing ? editProjectIndex : j.projects.items.length - 1;
       if (idx < 0) idx = 0;
       var figRe = new RegExp('<figure>\\s*<a href="posts/' + slug + '\\.html">[\\s\\S]*?</figure>');
-      var ixText = isEditing ? ix.text.replace(figRe, carouselFigure(o, idx))
-                             : ix.text.replace(CAROUSEL_END, carouselFigure(o, idx) + "\n" + CAROUSEL_END);
-      await putFile("index.html", ixText, ix.sha, verb + " project " + slug + " in carousel via admin");
-      var pxText = isEditing ? px.text.replace(figRe, gridTile(o, idx))
-                             : px.text.replace(GRID_END, gridTile(o, idx) + "\n" + GRID_END);
-      await putFile("projects.html", pxText, px.sha, verb + " project " + slug + " in grid via admin");
+      await updateFile("index.html", function (t) {
+        return isEditing ? t.replace(figRe, carouselFigure(o, idx))
+                         : t.replace(CAROUSEL_END, carouselFigure(o, idx) + "\n" + CAROUSEL_END);
+      }, verb + " project " + slug + " in carousel via admin");
+      await updateFile("projects.html", function (t) {
+        return isEditing ? t.replace(figRe, gridTile(o, idx))
+                         : t.replace(GRID_END, gridTile(o, idx) + "\n" + GRID_END);
+      }, verb + " project " + slug + " in grid via admin");
     } else {
       var rowRe = new RegExp('<a class="row" href="posts/' + slug + '\\.html">[\\s\\S]*?</a>');
-      var ixT = isEditing ? ix.text.replace(rowRe, writingRow(o))
-                          : ix.text.replace(WRITING_END, writingRow(o) + "\n" + WRITING_END);
-      await putFile("index.html", ixT, ix.sha, verb + " post " + slug + " in writing via admin");
+      await updateFile("index.html", function (t) {
+        return isEditing ? t.replace(rowRe, writingRow(o))
+                         : t.replace(WRITING_END, writingRow(o) + "\n" + WRITING_END);
+      }, verb + " post " + slug + " in writing via admin");
     }
 
     status("\"" + title + "\" saved — live in about a minute.", "ok");
