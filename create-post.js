@@ -81,6 +81,13 @@ async function putFile(path, text, sha, message) {
   log("saved " + path + (res && res.commit ? " · " + res.commit.sha.slice(0, 7) : ""));
   return res;
 }
+// Binary files (images) are already base64 — send them as-is, never re-encode.
+async function putBinary(path, b64, message) {
+  var body = { message: message, content: b64, branch: BRANCH };
+  var res = await api("PUT", path, body);
+  log("saved " + path + (res && res.commit ? " · " + res.commit.sha.slice(0, 7) : ""));
+  return res;
+}
 function postPage(o) {
   // o: {slug,title,meta,img,paras[]}
   var body = o.paras.map(function (p, i) {
@@ -465,7 +472,7 @@ $("save-post").onclick = async function () {
     var verb = isEditing ? "Update" : "Add";
 
     // Upload image first.
-    if (up) await putFile("img/" + img, up.b64, null, "Add image " + img + " via admin");
+    if (up) await putBinary("img/" + img, up.b64, "Add image " + img + " via admin");
 
     // Write the post page (existing sha when editing, so the commit replaces it).
     await putFile("posts/" + slug + ".html", postPage(o), postSha,
