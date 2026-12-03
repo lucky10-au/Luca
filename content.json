@@ -36,12 +36,6 @@
       "meta": "Sep 28, 2026",
       "title": "Hello, world"
     },
-    "project-one": {
-      "body1": "What was the problem, who was it for, and what did you do. Replace this with the real story of Project One.",
-      "body2": "Second paragraph: process, decisions, outcome. One or two images max — add more with additional <code>&lt;img&gt;</code> tags reusing the hero style.",
-      "meta": "Product design — 2026",
-      "title": "Project One"
-    },
     "project-seven": {
       "body1": "What was the problem, who was it for, and what did you do. Replace this with the real story of Project Seven.",
       "body2": "Second paragraph: process, decisions, outcome. One or two images max — add more with additional <code>&lt;img&gt;</code> tags reusing the hero style.",
@@ -77,10 +71,6 @@
     "heading": "Projects",
     "intro": "Analytical thinking and design craft, from flows to pixels. Replace this with one or two sentences of your own.",
     "items": [
-      {
-        "meta": "Product design — 2026",
-        "name": "Project One"
-      },
       {
         "meta": "Brand & web — 2025",
         "name": "Project Two"
@@ -122,7 +112,6 @@
     "writing": "Writing — Luca",
     "about": "About — Luca",
     "hello-world": "Hello, world — Luca",
-    "project-one": "Project One — Luca",
     "project-two": "Project Two — Luca",
     "project-three": "Project Three — Luca",
     "project-six": "Project Six — Luca",
