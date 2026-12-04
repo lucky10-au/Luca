@@ -36,12 +36,6 @@
       "meta": "Sep 28, 2026",
       "title": "Hello, world"
     },
-    "testtt": {
-      "title": "testtt",
-      "meta": "tttttt",
-      "body1": "The current clipboard text is Image (1144x2206)",
-      "body2": "Test"
-    },
     "lists-a-tasks-app": {
       "title": "Lists: a tasks app",
       "meta": "My first foray into the world of mobile development",
@@ -52,10 +46,6 @@
     "heading": "Projects",
     "intro": "Analytical thinking and design craft, from flows to pixels. Replace this with one or two sentences of your own.",
     "items": [
-      {
-        "name": "testtt",
-        "meta": "tttttt"
-      },
       {
         "name": "Lists: a tasks app",
         "meta": "My first foray into the world of mobile development"
@@ -81,7 +71,6 @@
     "writing": "Writing — Luca",
     "about": "About — Luca",
     "hello-world": "Hello, world — Luca",
-    "testtt": "testtt — Luca",
     "lists-a-tasks-app": "Lists: a tasks app — Luca"
   }
 }
