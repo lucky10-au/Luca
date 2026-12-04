@@ -1,7 +1,7 @@
 {
   "about": {
-    "body1": "Longer version of who you are and how you work. A few paragraphs beats a resume — cover where you've been, what you're good at, and what you're looking for next.",
-    "body2": "Second paragraph: your process, your influences, the kind of projects that excite you. Link out to the <a href=\"projects.html\">work</a> and <a href=\"writing.html\">writing</a> for proof.",
+    "body1": "TBA",
+    "body2": "use <a href=\"writing.html\">writing</a>  to link to other pages",
     "title": "About me"
   },
   "home": {
@@ -9,7 +9,7 @@
       "body": "I am currently a student in Australia working my way through high school. I have frankly too many interests, but my key ones are centred heavily around technology as I really find it interesting and, all the while, one of the most confusing areas of knowledge we humans have pursued. For me though, this complexity is part of the fun as I just really like problems. Can you guess my favourite subject is maths?",
       "heading": "About",
       "skills": [
-        "",
+        "pill of skills?",
         "",
         "",
         "",
@@ -24,15 +24,15 @@
     "writing": {
       "heading": "Writing",
       "row": {
-        "meta": "Sep 2026 — first post",
+        "meta": "Sep 2026",
         "title": "Hello, world"
       }
     }
   },
   "posts": {
     "hello-world": {
-      "body1": "This is a sample post. To write a new one, copy this file, swap the top image, change the title and date, write in plain HTML, and add one row to the Writing section in <code>index.html</code>.",
-      "body2": "Second paragraph goes here. Keep posts short — one idea, a few hundred words, one image max.",
+      "body1": "Test post, or intro, not sure",
+      "body2": "not sure why its seperate",
       "meta": "Sep 28, 2026",
       "title": "Hello, world"
     },
