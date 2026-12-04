@@ -41,6 +41,11 @@
       "meta": "tttttt",
       "body1": "The current clipboard text is Image (1144x2206)",
       "body2": "Test"
+    },
+    "lists-a-tasks-app": {
+      "title": "Lists: a tasks app",
+      "meta": "My first foray into the world of mobile development",
+      "body1": "TBA"
     }
   },
   "projects": {
@@ -50,6 +55,10 @@
       {
         "name": "testtt",
         "meta": "tttttt"
+      },
+      {
+        "name": "Lists: a tasks app",
+        "meta": "My first foray into the world of mobile development"
       }
     ],
     "title": "My work"
@@ -72,6 +81,7 @@
     "writing": "Writing — Luca",
     "about": "About — Luca",
     "hello-world": "Hello, world — Luca",
-    "testtt": "testtt — Luca"
+    "testtt": "testtt — Luca",
+    "lists-a-tasks-app": "Lists: a tasks app — Luca"
   }
 }
